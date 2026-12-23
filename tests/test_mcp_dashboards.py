@@ -11,6 +11,7 @@ Grafana 13.2.0 against a real InfluxDB 1.8, not from recollection. What the test
 guard is that our side keeps emitting it.
 """
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -473,6 +474,6 @@ class TestRegisterDashboardTools:
             )
         assert isinstance(result, CallToolResult) and isinstance(result.content[0], TextContent), result
         text = result.content[0].text
-        assert '"field": "stateValue"' in text
+        assert json.loads(text)["panels"][0]["field"] == "stateValue"
         assert "batteryChargeState" not in text
         assert "state-timeline" in text

@@ -2,6 +2,7 @@
 time parsing, field discovery, result annotation, and tool registration)."""
 
 import datetime
+import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -895,9 +896,11 @@ class TestRegisterReadTools:
         ):
             plain = _tool_text(anyio.run(server.call_tool, "list_fields", {"source": "zappi"}))
             detailed = _tool_text(anyio.run(server.call_tool, "list_fields", {"source": "zappi", "detail": True}))
-        assert '"database": "zappi_db"' in plain
+        plain_payload = json.loads(plain)
+        assert plain_payload["database"] == "zappi_db"
         assert '"tag_keys"' in plain and '"device"' in plain
-        assert '"type": "float"' in plain and '"kind": "gauge"' in plain
+        assert plain_payload["fields"][0]["type"] == "float"
+        assert plain_payload["fields"][0]["kind"] == "gauge"
         assert "Solar power." not in plain
         assert "Solar power." in detailed
 
@@ -917,11 +920,12 @@ class TestRegisterReadTools:
             )
         _ = payload
         text = _tool_text(result)
-        assert '"value": 42' in text
-        assert '"unit": "W"' in text
+        text_payload = json.loads(text)
+        assert text_payload["points"][0]["value"] == 42
+        assert text_payload["unit"] == "W"
         # The effective limit and truncation flag are surfaced (1 point < 500).
-        assert '"limit": 500' in text
-        assert '"truncated": false' in text
+        assert text_payload["limit"] == 500
+        assert text_payload["truncated"] is False
 
     def test_query_history_reports_truncation_at_limit(self):
         server = self._server()
@@ -939,8 +943,9 @@ class TestRegisterReadTools:
             )
         text = _tool_text(result)
         # 3 points returned at limit 3 -> truncated true (more may exist).
-        assert '"limit": 3' in text
-        assert '"truncated": true' in text
+        text_payload = json.loads(text)
+        assert text_payload["limit"] == 3
+        assert text_payload["truncated"] is True
 
     def test_query_history_closes_the_session(self):
         server = self._server()
